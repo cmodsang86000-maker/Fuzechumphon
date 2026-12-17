@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ระบบกรองข้อมูลและสรุปยอดออเดอร์</title>
+    <!-- โหลด SheetJS ผ่าน CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #4e73df;
+            --success: #1cc88a;
+            --secondary: #858796;
+            --bg-gradient: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 1300px; margin: 0 auto; padding: 15px; background: var(--bg-gradient); color: #333; min-height: 100vh; box-sizing: border-box; }
+        .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); margin-bottom: 20px; overflow-x: auto; border-top: 4px solid var(--primary); }
+        select, input[type="text"] { margin: 6px 0; padding: 8px 12px; font-size: 14px; border-radius: 6px; border: 1px solid #d1d3e2; background-color: #fff; outline: none; width: 100%; box-sizing: border-box; }
+        button { background: linear-gradient(180deg, #4e73df 0%, #224abe 100%); color: white; border: none; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; box-shadow: 0 2px 5px rgba(78,115,223,0.3); transition: opacity 0.2s; width: 100%; }
+        button:hover { opacity: 0.9; }
+        .btn-secondary { background: linear-gradient(180deg, #858796 0%, #60616f 100%); }
+        
+        .btn-download { 
+            background: linear-gradient(180deg, #1cc88a 0%, #13855c 100%); 
+            display: none; 
+            font-size: 14px; 
+            padding: 9px 20px; 
+            margin-top: 15px; 
+            width: auto;
+        }
+        .download-container { text-align: left; margin-top: 15px; }
+        
+        .card-upload-mini { background: #f8f9fc; border-top: 4px solid #b7b9cc; padding: 15px 20px; font-size: 13px; }
+        .card-upload-mini h4 { margin: 0 0 8px 0; font-size: 14px; color: #5a5c69; }
+        input[type="file"] { font-size: 12px; color: #6e707e; width: 100%; box-sizing: border-box; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+        th, td { border: 1px solid #e3e6f0; padding: 10px 12px; text-align: center; white-space: nowrap; }
+        th { background-color: #f8f9fc; color: var(--primary); font-weight: 700; }
+        .text-left { text-align: left !important; }
+
+        tr:nth-child(even) { background-color: #fcfcfc; }
+        tr:hover { background-color: #f1f3f9; }
+        
+        #status { margin-top: 10px; font-weight: 600; color: var(--success); font-size: 13px; }
+        .summary-box { display: flex; gap: 15px; margin-top: 15px; flex-wrap: wrap; }
+        .stat-card { background: linear-gradient(135deg, #f8f9fc 0%, #eaecf4 100%); padding: 15px; border-radius: 10px; flex: 1; text-align: center; border-left: 5px solid var(--primary); min-width: 220px; }
+        .stat-card:nth-child(2) { border-left-color: var(--success); }
+        .stat-card h3 { margin: 0 0 8px 0; font-size: 14px; color: #858796; text-transform: uppercase; }
+        .stat-card p { margin: 0; font-size: 22px; font-weight: bold; color: #2e59d9; }
+        .stat-card:nth-child(2) p { color: var(--success); }
+        
+        .table-container { width: 100%; overflow-x: auto; border-radius: 6px; border: 1px solid #e3e6f0; }
+        
+        .filter-date-box { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        #viewStatus { font-size: 13px; color: #5a5c69; margin-top: 6px; font-weight: 600; }
+        .card-header-flex { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+        .summary-header-box {
+            border: 1.5px solid #d1d3e2;
+            padding: 12px 18px;
+            border-radius: 8px;
+            background-color: #f8f9fc;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .date-badge { 
+            font-size: 15px; 
+            color: #ffffff; 
+            background: #4e73df; 
+            padding: 5px 14px; 
+            border-radius: 20px; 
+            font-weight: bold; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .postal-search-box {
+            margin-top: 15px; 
+            display: flex; 
+            align-items: center; 
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .postal-search-box input[type="text"] {
+            padding: 6px 12px;
+            font-size: 13px;
+            width: 250px;
+            max-width: 100%;
+        }
+
+        #postalSummaryTableBody td {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        #postalSummaryTableBody tr:last-child td {
+            font-size: 17px;
+        }
+
+        .upload-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            align-items: center;
+        }
+        @media (max-width: 768px) {
+            .upload-grid {
+                grid-template-columns: 1fr;
+                gap: 15px;
+            }
+            .upload-grid > div:nth-child(2) {
+                border-left: none !important;
+                border-top: 2px dashed #d1d3e2;
+                padding-left: 0 !important;
+                padding-top: 15px;
+            }
+        }
+
+        .collapse-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+        .collapse-header h3 {
+            margin: 0;
+            font-size: 16px;
+            color: var(--primary);
+        }
+        .toggle-icon {
+            font-size: 18px;
+            font-weight: bold;
+            transition: transform 0.3s ease;
+        }
+        .collapsible-content {
+            display: block;
+            margin-top: 15px;
+            transition: all 0.3s ease;
+        }
+        .collapsible-content.collapsed {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="card-header-flex">
+        <h3 style="margin:0; color: #36b9cc;">📊 ภาพรวมชิ้นงานและค่าส่ง</h3>
+        <img src="https://i.ibb.co/rK5n69P/fuze-post.png" alt="FUZE POST Logo" style="height: 35px; object-fit: contain;" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/a/ac/No_image_available.svg'">
+    </div>
+    <div class="summary-box">
+        <div class="stat-card">
+            <h3>จำนวนชิ้นงาน (ออเดอร์)</h3>
+            <p id="dailyCount">0 ชิ้น</p>
+        </div>
+        <div class="stat-card">
+            <h3>ยอดรวมค่าขนส่ง</h3>
+            <p id="dailyCost">0.00 บาท</p>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="collapse-header" onclick="toggleTableCollapse()">
+        <h3>📋 รายละเอียดข้อมูลที่ผ่านการกรอง (เรียงตามรหัสจากน้อยไปมาก)</h3>
+        <span id="toggleIcon" class="toggle-icon">▲ ซ่อน</span>
+    </div>
+    
+    <div id="collapsibleTableBody" class="collapsible-content">
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>วันที่สร้าง</th>
+                        <th>รหัส</th>
+                        <th>เลขออเดอร์</th>
+                        <th>ขนาดกล่อง</th>
+                        <th>ราคาค่าขนส่ง</th>
+                        <th class="text-left">ชื่อลูกค้าปลายทาง</th>
+                        <th class="text-left">ที่อยู่</th>
+                        <th>เขต</th>
+                        <th>จังหวัด</th>
+                        <th>รหัสไปรษณีย์ผู้รับ</th>
+                        <th class="text-left">เบอร์โทรติดต่อ</th>
+                    </tr>
+                </thead>
+                <tbody id="resultTableBody">
+                    <tr><td colspan="11" style="padding: 20px; color: var(--secondary); font-size: 14px; font-weight: normal;">ยังไม่มีข้อมูล กรุณาอัปโหลดไฟล์ด้านล่างสุด</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="download-container">
+            <button id="downloadBtn" class="btn-download" onclick="downloadExcel()">📥 ดาวน์โหลดไฟล์ Excel (ตามวันที่เลือก)</button>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="summary-header-box">
+        <h3 style="margin:0; font-size: 15px; color: #2e59d9;">📍 สรุปการให้บริการ FUZE POST ของปจ.ชุมพร และที่ทำการในสังกัด</h3>
+        <span id="tableDateBadge" class="date-badge">ข้อมูลรวมทุกวัน</span>
+    </div>
+    
+    <div class="postal-search-box">
+        <label for="postalFilterInput" style="font-size: 13px;"><strong>🔍 กรองรหัส ปณ.:</strong></label>
+        <input type="text" id="postalFilterInput" onkeyup="filterPostalTable()" placeholder="พิมพ์ค้นหา เช่น 86000...">
+    </div>
+
+    <div class="table-container" style="margin-top: 15px;">
+        <table>
+            <thead>
+                <tr>
+                    <th style="font-size: 15px;">รหัส ปณ.</th>
+                    <th style="font-size: 15px;">จำนวนชิ้นงาน</th>
+                    <th style="font-size: 15px;">ยอดรวมค่าขนส่ง (บาท)</th>
+                </tr>
+            </thead>
+            <tbody id="postalSummaryTableBody">
+                <tr><td colspan="3" style="padding: 20px; color: var(--secondary); font-size: 14px; font-weight: normal;">ยังไม่มีข้อมูลสถิติแยกรหัส ปณ.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card card-upload-mini">
+    <div class="upload-grid">
+        
+        <div>
+            <h4>📁 อัปโหลดไฟล์ข้อมูล (Excel / CSV)</h4>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+                <input type="file" id="fileInput" accept=".xlsx, .xls, .csv">
+                <button onclick="processFile()">ประมวลผลไฟล์</button>
+            </div>
+            <div id="status"></div>
+        </div>
+
+        <div style="border-left: 2px dashed #d1d3e2; padding-left: 20px;">
+            <h4 style="color: #36b9cc;">📅 ควบคุมการแสดงผลตามวันที่</h4>
+            <div class="filter-date-box" style="flex-direction: column; align-items: stretch;">
+                <select id="dateSelect" onchange="onSelectChange()" style="font-weight: bold; color: #2e59d9;">
+                    <option value="">-- เลือกวันที่สร้างออเดอร์ --</option>
+                </select>
+                <button class="btn-secondary" onclick="showAllDates()">แสดงทั้งหมด</button>
+            </div>
+            <p id="viewStatus">สถานะ: ยังไม่ได้โหลดข้อมูลไฟล์</p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+let rawProcessedRows = []; 
+let availableDates = [];
+let currentPostalSummary = {};
+
+function toggleTableCollapse() {
+    const content = document.getElementById('collapsibleTableBody');
+    const icon = document.getElementById('toggleIcon');
+    content.classList.toggle('collapsed');
+    if (content.classList.contains('collapsed')) {
+        icon.innerHTML = '▼ แสดง';
+    } else {
+        icon.innerHTML = '▲ ซ่อน';
+    }
+}
+
+function esc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtMoney(n) {
+    return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function toNumber(v) {
+    const n = Number(String(v ?? '').replace(/,/g, '').trim());
+    return isNaN(n) ? 0 : n;
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function isoToThai(iso) {
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+}
+
+function normHeader(h) {
+    return String(h ?? '').replace(/[\s\u00A0]+/g, ' ').trim();
+}
+
+function parseToISO(value) {
+    if (value === undefined || value === null || value === '') return null;
+    if (value instanceof Date) {
+        return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+    }
+    if (typeof value === 'number') {
+        const p = XLSX.SSF.parse_date_code(value);
+        if (!p || !p.y) return null;
+        let y = p.y;
+        if (y > 2400) y -= 543;
+        return `${y}-${pad(p.m)}-${pad(p.d)}`;
+    }
+    
+    const s = String(value).trim();
+    let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+    if (m) {
+        let d = +m[1], mo = +m[2], y = +m[3];
+        if (y < 100) y += 2500;
+        if (y > 2400) y -= 543;
+        
+        const testDate = new Date(y, mo - 1, d);
+        if (testDate.getFullYear() === y && testDate.getMonth() === mo - 1 && testDate.getDate() === d) {
+            return `${y}-${pad(mo)}-${pad(d)}`;
+        }
+        return null;
+    }
+    
+    m = s.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+    if (m) {
+        let y = +m[1];
+        if (y > 2400) y -= 543;
+        let mo = +m[2], d = +m[3];
+        
+        const testDate = new Date(y, mo - 1, d);
+        if (testDate.getFullYear() === y && testDate.getMonth() === mo - 1 && testDate.getDate() === d) {
+            return `${y}-${pad(mo)}-${pad(d)}`;
+        }
+    }
+    return null;
+}
+
+function findCol(headers, names, fallback = -1) {
+    for (const n of names) {
+        const i = headers.indexOf(n);
+        if (i >= 0) return i;
+    }
+    for (const n of names) {
+        const i = headers.findIndex(h => h.includes(n));
+        if (i >= 0) return i;
+    }
+    return fallback;
+}
+
+function findHeaderRow(data) {
+    const keys = ["วันที่สร้าง", "เลขออเดอร์", "รหัส ปณ", "ขนาดกล่อง"];
+    let best = 0, bestScore = -1;
+    for (let i = 0; i < Math.min(15, data.length); i++) {
+        const hs = data[i].map(normHeader);
+        const score = keys.filter(k => hs.some(h => h.includes(k))).length;
+        if (score > bestScore) { bestScore = score; best = i; }
+    }
+    return best;
+}
+
+async function processFile() {
+    const fileInput = document.getElementById('fileInput');
+    const statusDiv = document.getElementById('status');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    if (fileInput.files.length === 0) {
+        alert('กรุณาเลือกไฟล์ Excel ก่อนครับ');
+        return;
+    }
+
+    statusDiv.innerText = "กำลังอ่านและประมวลผลไฟล์...";
+    downloadBtn.style.display = "none";
+
+    try {
+        const buffer = await fileInput.files[0].arrayBuffer();
+        const workbook = XLSX.read(buffer, { type: 'array', raw: true });
+        const data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1, defval: "", raw: true });
+
+        if (data.length < 2) {
+            statusDiv.innerText = "ไม่พบข้อมูลในไฟล์";
+            return;
+        }
+
+        const headerRowIdx = findHeaderRow(data);
+        const headers = data[headerRowIdx].map(normHeader);
+
+        const col = {
+            date:     findCol(headers, ["วันที่สร้าง"], 3),
+            code:     findCol(headers, ["รหัส ปณ", "รหัส ปณ."], 18),
+            order:    findCol(headers, ["เลขออเดอร์", "เลขที่คำสั่งซื้อ"], 1),
+            box:      findCol(headers, ["ขนาดกล่อง", "ไซส์กล่อง"], 20),
+            name:     findCol(headers, ["ชื่อลูกค้าปลายทาง", "ชื่อผู้รับ", "ชื่อลูกค้า"]),
+            address:  findCol(headers, ["ที่อยู่ผู้รับ", "ที่อยู่"]),
+            district: findCol(headers, ["เขต", "อำเภอ"]),
+            province: findCol(headers, ["จังหวัด"]),
+            zip:      findCol(headers, ["รหัสไปรษณีย์ผู้รับ", "รหัสไปรษณีย์"]),
+            phone:    findCol(headers, ["เบอร์โทรผู้รับ", "เบอร์โทรติดต่อ", "เบอร์โทร"])
+        };
+        const get = (r, i) => (i >= 0 ? r[i] : "") ?? "";
+
+        rawProcessedRows = [];
+        let dateSet = new Set();
+        let noDateCount = 0;
+
+        for (let i = headerRowIdx + 1; i < data.length; i++) {
+            const r = data[i];
+            let rawCode = get(r, col.code);
+            if (rawCode === "") continue;
+
+            const valS = Number(String(rawCode).replace(/[^0-9]/g, ''));
+            if (isNaN(valS) || valS < 86000 || valS > 86230 || valS === 86010) continue;
+
+            const rawDate = get(r, col.date);
+            const iso = parseToISO(rawDate);
+            if (!iso) { noDateCount++; continue; }
+
+            dateSet.add(iso);
+            
+            // คำนวณราคาค่าขนส่งจาก (คอลัมน์ V index 21 + คอลัมน์ X index 23)
+            const costV = toNumber(get(r, 21));
+            const costX = toNumber(get(r, 23));
+            const shippingCost = costV + costX;
+
+            rawProcessedRows.push({
+                sortKey: valS,
+                isoDate: iso,
+                data: [
+                    (typeof rawDate === 'number' && iso) ? isoToThai(iso) : rawDate,
+                    rawCode, get(r, col.order), get(r, col.box), shippingCost,
+                    get(r, col.name), get(r, col.address), get(r, col.district),
+                    get(r, col.province), get(r, col.zip), get(r, col.phone)
+                ]
+            });
+        }
+
+        if (rawProcessedRows.length === 0) {
+            statusDiv.innerText = "ไม่พบข้อมูลรหัสในช่วง 86000-86230 (ยกเว้น 86010) ตามเงื่อนไข";
+            return;
+        }
+
+        rawProcessedRows.sort((a, b) => a.sortKey - b.sortKey);
+        availableDates = Array.from(dateSet).sort();
+
+        const sel = document.getElementById('dateSelect');
+        sel.innerHTML = '<option value="">-- เลือกวันที่สร้างออเดอร์ --</option>' +
+            availableDates.map(d => `<option value="${d}">${isoToThai(d)}</option>`).join('');
+
+        renderFilteredView("");
+        downloadBtn.style.display = "inline-block";
+        statusDiv.innerText = `สำเร็จ! โหลด ${rawProcessedRows.length} รายการ (${availableDates.length} วัน)`;
+
+    } catch (error) {
+        console.error(error);
+        statusDiv.innerText = "เกิดข้อผิดพลาด: " + error.message;
+    }
+}
+
+function onSelectChange() {
+    const selectedIso = document.getElementById('dateSelect').value;
+    renderFilteredView(selectedIso);
+}
+
+function showAllDates() {
+    document.getElementById('dateSelect').value = "";
+    renderFilteredView("");
+}
+
+function renderFilteredView(targetIso) {
+    let filtered = rawProcessedRows;
+    const badge = document.getElementById('tableDateBadge');
+
+    if (targetIso) {
+        filtered = rawProcessedRows.filter(item => item.isoDate === targetIso);
+        document.getElementById('viewStatus').innerText = `สถานะ: กรองวันที่ ${isoToThai(targetIso)}`;
+        badge.innerText = `วันที่: ${isoToThai(targetIso)}`;
+    } else {
+        document.getElementById('viewStatus').innerText = "สถานะ: แสดงข้อมูลรวมทั้งหมดทุกวัน";
+        badge.innerText = "ข้อมูลรวมทุกวัน";
+    }
+
+    let totalCount = filtered.length;
+    let totalCost = 0;
+    currentPostalSummary = {};
+
+    let tableHtml = "";
+    filtered.forEach(item => {
+        const r = item.data;
+        totalCost += r[4];
+        const pKey = String(r[1]).trim();
+        if (!currentPostalSummary[pKey]) currentPostalSummary[pKey] = { count: 0, cost: 0 };
+        currentPostalSummary[pKey].count++;
+        currentPostalSummary[pKey].cost += r[4];
+
+        tableHtml += `<tr>
+            <td>${esc(r[0])}</td>
+            <td>${esc(r[1])}</td>
+            <td>${esc(r[2])}</td>
+            <td>${esc(r[3])}</td>
+            <td>${fmtMoney(r[4])}</td>
+            <td class="text-left">${esc(r[5])}</td>
+            <td class="text-left">${esc(r[6])}</td>
+            <td>${esc(r[7])}</td>
+            <td>${esc(r[8])}</td>
+            <td>${esc(r[9])}</td>
+            <td class="text-left">${esc(r[10])}</td>
+        </tr>`;
+    });
+
+    if (tableHtml === "") {
+        tableHtml = `<tr><td colspan="11" style="padding: 20px; color: var(--secondary);">ไม่พบข้อมูลในวันที่เลือก</td></tr>`;
+    }
+
+    document.getElementById('resultTableBody').innerHTML = tableHtml;
+    document.getElementById('dailyCount').innerText = `${totalCount.toLocaleString()} ชิ้น`;
+    document.getElementById('dailyCost').innerText = `${fmtMoney(totalCost)} บาท`;
+    
+    document.getElementById('postalFilterInput').value = "";
+    renderPostalTable(currentPostalSummary);
+}
+
+function filterPostalTable() {
+    const keyword = document.getElementById('postalFilterInput').value.toLowerCase().trim();
+    let filteredSummary = {};
+
+    for (const code in currentPostalSummary) {
+        if (code.toLowerCase().includes(keyword)) {
+            filteredSummary[code] = currentPostalSummary[code];
+        }
+    }
+    renderPostalTable(filteredSummary);
+}
+
+function renderPostalTable(postalData) {
+    const tbody = document.getElementById('postalSummaryTableBody');
+    const codes = Object.keys(postalData).sort();
+
+    if (codes.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" style="padding: 20px; color: var(--secondary); font-weight: normal;">ไม่พบข้อมูลรหัส ปณ. ที่ค้นหา</td></tr>`;
+        return;
+    }
+
+    let totalC = 0, totalS = 0, html = "";
+    codes.forEach(code => {
+        const item = postalData[code];
+        totalC += item.count;
+        totalS += item.cost;
+        html += `<tr><td>${esc(code)}</td><td>${item.count.toLocaleString()}</td><td>${fmtMoney(item.cost)}</td></tr>`;
+    });
+    html += `<tr style="font-weight: bold; background-color: #f8f9fc;"><td>รวมทั้งสิ้น</td><td>${totalC.toLocaleString()} ชิ้น</td><td>${fmtMoney(totalS)} บาท</td></tr>`;
+    tbody.innerHTML = html;
+}
+
+function downloadExcel() {
+    const selectedIso = document.getElementById('dateSelect').value;
+    let filtered = rawProcessedRows;
+    let filename = "Filtered_All_Days.xlsx";
+
+    if (selectedIso) {
+        filtered = rawProcessedRows.filter(item => item.isoDate === selectedIso);
+        filename = `Filtered_${selectedIso}.xlsx`;
+    }
+
+    const outputRows = [
+        ["วันที่สร้าง", "รหัส", "เลขออเดอร์", "ขนาดกล่อง", "ราคาค่าขนส่ง", "ชื่อลูกค้าปลายทาง", "ที่อยู่", "เขต", "จังหวัด", "รหัสไปรษณีย์ผู้รับ", "เบอร์โทรติดต่อ"],
+        ...filtered.map(item => item.data)
+    ];
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(outputRows), "FilteredResult");
+    XLSX.writeFile(wb, filename);
+}
+</script>
+
+</body>
+</html>
